@@ -6,7 +6,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/downloads/)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)](#installation)
 
-Mirrors the built-in screen of a laptop with a broken display to an Android tablet and lets you use it by touch. The tablet connects over a USB cable or Wi-Fi, and nothing has to be installed on it: the screen opens in the browser.
+Turns an Android tablet into a touch-enabled extra display for a Mac or Windows laptop. On a laptop with a broken display, it mirrors the built-in screen to the tablet instead. The tablet connects over a USB cable or Wi-Fi, and nothing has to be installed on it: the screen opens in the browser.
 
 It was written to keep a MacBook with a cracked screen in use. Windows support came later.
 
@@ -20,6 +20,7 @@ The name is Turkish for "screen mirror". The interface and logs are in Turkish f
 
 ## What it does
 
+- When the tablet connects, it adds an extra display sized for the tablet. You can drag windows onto it as you would onto an external monitor. Details below.
 - When the tablet is plugged in over USB, it sets up an `adb reverse` tunnel and opens the page on the tablet by itself.
 - On the same network you can also connect over Wi-Fi. A 6-digit PIN is required in that case.
 - Touches become mouse input:
@@ -28,12 +29,25 @@ The name is Turkish for "screen mirror". The interface and logs are in Turkish f
   - Long press → right click
   - Drag → drag and drop
   - Two fingers → zoom
-- With an external monitor attached, it moves the main display (menu bar, Dock, taskbar) depending on whether the tablet is connected. Details below.
+- Drawing tools: a pressure-sensitive pen for drawing apps, drawing on top of the computer screen, and a sketch pad on the tablet.
 - It installs as a background service that starts at login and restarts if it stops.
 
-## How the main display is chosen
+## Display modes
 
-So that the menu bar and new windows never end up on the broken screen, the main display follows the tablet:
+Switch the mode from the **Araçlar** (tools) menu on the tablet or with `--mode`. The choice is saved.
+
+### Extra display (default)
+
+When the tablet connects, a virtual monitor at the tablet's resolution is added to the computer, and that display is sent to the tablet. The laptop's own screen stays the main display. With an external monitor attached you get three displays: laptop, monitor and tablet.
+
+- The first time, the extra display is placed to the right of the main display. Move it in System Settings → Displays (Display settings on Windows); the system remembers its new position.
+- If the tablet page stays disconnected for 15 seconds, the extra display is removed and its windows move to the other displays.
+- Nothing extra to install on macOS (macOS 11+). This uses an undocumented macOS interface, so a future macOS update may break it; the app then falls back to mirroring.
+- Windows needs a virtual display driver. See the Windows installation below.
+
+### Mirror (for a laptop with a broken display)
+
+The built-in screen is mirrored to the tablet. So that the menu bar and new windows never end up on the broken screen, the main display follows the tablet:
 
 <table>
   <tr>
@@ -43,14 +57,22 @@ So that the menu bar and new windows never end up on the broken screen, the main
   </tr>
   <tr>
     <td><b>Tablet only</b><br>Main display: tablet</td>
-    <td><b>Tablet and monitor</b><br>Main: tablet · second: monitor</td>
-    <td><b>Monitor only</b><br>Main: monitor · second: broken screen</td>
+    <td><b>Tablet and monitor</b><br>Main: tablet · 2nd: monitor</td>
+    <td><b>Monitor only</b><br>Single screen: monitor</td>
   </tr>
 </table>
 
 <sub>Illustrative images, generated with AI in Figma.</sub>
 
-If the tablet stays disconnected for more than 4 seconds, the main display moves to the monitor, so short dropouts do not make it jump back and forth. The relative arrangement of the displays is kept. Turn this off with `--no-auto-main`.
+When no tablet or Android device is connected, macOS mirrors the broken built-in screen onto the external monitor so the system sees a single display and neither windows nor the cursor can drift onto the broken screen. As soon as a tablet connects, mirroring turns off automatically: the tablet becomes the main display and the external monitor becomes the second display (placed above the tablet by default). You can freely rearrange the displays in **System Settings → Displays**; your layout is saved automatically and restored on future connections. If the tablet stays disconnected for more than 4 seconds, it switches back to single-monitor mode. Turn this off with `--no-auto-main`.
+
+## Drawing tools
+
+Pick them from the **Araçlar** (tools) menu on the tablet:
+
+- **Pen (Kalem):** touches go to drawing apps (Krita, Photoshop, Affinity and so on) as pen input, like a Wacom tablet. With an active stylus, pressure and tilt are sent too; with a finger the pressure is fixed. Once a stylus has been used, fingers no longer draw (palm rejection), but two-finger zoom keeps working. In mouse mode, touching with a stylus also sends pen input.
+- **Draw on screen (Ekrana çiz):** you draw on a transparent layer on top of the computer screen. The drawing shows on both the computer and the tablet, for marking things up while presenting. The bar at the top has colors, thickness, undo and clear. Leaving with ✕ removes the drawings.
+- **Sketch pad (Çizim defteri):** opens a blank page on the tablet. **Bilgisayara gönder** (send to computer) copies the picture to the clipboard (paste with Cmd+V / Ctrl+V) and saves it as a PNG in `Pictures/Ekran Yansıtıcı`.
 
 ## Requirements
 
@@ -110,6 +132,14 @@ The installer:
 
 Logs are in `%LOCALAPPDATA%\EkranYansitici\logs\server.log`.
 
+Using the tablet as an extra display needs Amyuni's free `usbmmidd_v2` virtual display driver. It is third-party software, so it is not included in the repository:
+
+1. Download and unzip `usbmmidd_v2.zip`.
+2. Put its contents in `app\usbmmidd\` (so that `app\usbmmidd\deviceinstaller64.exe` exists).
+3. Run `OTOMATIK_BASLATMA_KUR.bat`. Installing the driver asks for administrator permission.
+
+Without the driver, the app uses mirror mode.
+
 Two things to know:
 
 - **Firewall:** Windows may ask for permission on first start. Allow **Private networks** for Wi-Fi; USB works without it.
@@ -123,11 +153,15 @@ To uninstall: `OTOMATIK_BASLATMA_KUR.bat --kaldir`
 
 **Wi-Fi:** on the tablet, open the `http://<ip>:8080` address the server prints at startup and enter the PIN. The tablet remembers it and will not ask again.
 
-Buttons in the bottom-right corner:
+The bar in the bottom-right corner (drag it anywhere by the grip on its left; the menus and drawing bars can be dragged too, and their positions are remembered):
 
+- **Connection dot:** shows whether the tablet is on USB or Wi-Fi. Green means connected, red means disconnected.
+- **Lock (USB only):** shows the Wi-Fi PIN for ten seconds.
+- **Araçlar (tools):** touch mode (mouse, pen, draw on screen), display mode, sketch pad and wireless connection.
 - **Full screen:** enters or leaves full screen.
 - **Zoom percentage:** resets the zoom.
-- **Lock (USB only):** shows the Wi-Fi PIN for ten seconds.
+
+**Switching from USB to wireless:** with the tablet and the computer on the same Wi-Fi network, tap Araçlar → Kablosuz bağlantı → **Kablosuza geç** (switch to wireless). The page reopens from the Wi-Fi address, the PIN is filled in for you and you can unplug the cable.
 
 ## PIN and security
 
@@ -148,16 +182,18 @@ If you find a security issue, please [report it privately](https://github.com/Vo
 
 ```
 python app/server.py [--port 8080] [--monitor 1] [--fps 60] [--quality 78]
-                     [--no-auto-main] [--pin PIN] [--reset-pin] [--no-pin]
+                     [--mode extend|mirror] [--no-auto-main]
+                     [--pin PIN] [--reset-pin] [--no-pin]
 ```
 
 | Option | Description |
 |---|---|
 | `--port` | Port (default 8080) |
-| `--monitor` | Which display to mirror. The built-in screen is always 1. |
+| `--mode` | `extend`: the tablet becomes an extra display (default). `mirror`: mirror the built-in screen. Saved. |
+| `--monitor` | In mirror mode, which display to mirror. The built-in screen is always 1. |
 | `--fps` | Target frame rate (default 60) |
 | `--quality` | JPEG quality, 1–95 (default 78) |
-| `--no-auto-main` | Do not change the main display automatically |
+| `--no-auto-main` | In mirror mode, do not change the main display automatically |
 | `--pin` | Set the PIN for this run (not saved). The `EKRAN_PIN` environment variable works too. |
 | `--reset-pin` | Generate and save a new PIN |
 | `--no-pin` | Turn PIN protection off. Anyone on the same network can then connect. |
@@ -175,6 +211,8 @@ To use a specific Python on macOS, run the installer as `EKRAN_PYTHON=/path/to/p
 | I don't know the PIN | Connect the tablet over USB and tap the lock button, or check the log. For a new PIN, run once with `--reset-pin`. |
 | Clicks land in the wrong place on Windows | Most likely display scaling (125%/150%). Open an issue with your scaling setting. |
 | Main display does not change | With the lid closed the built-in screen is not listed. Look for `Ana ekran →` (main display →) lines in the log. |
+| Extra display does not appear | Look for `Tablet ek ekranı açıldı` (tablet extra display opened) or a warning in the log. On Windows the usbmmidd driver must be installed. |
+| Extra display is in the wrong place | Drag it in System Settings → Displays (Display settings on Windows); the position is remembered. |
 
 **Log files:**
 
@@ -183,22 +221,23 @@ To use a specific Python on macOS, run the installer as `EKRAN_PYTHON=/path/to/p
 
 ## How it works
 
-The server (`app/server.py`) captures the built-in screen with [mss](https://github.com/BoboTiG/python-mss), encodes it as JPEG with the cursor drawn on top, and sends it to the tablet over a WebSocket. The tablet draws it on a canvas and sends touches back, which the server turns into the operating system's mouse events.
+The server (`app/server.py`) captures the display sent to the tablet (the virtual display in extra display mode, the built-in screen in mirror mode) with [mss](https://github.com/BoboTiG/python-mss), encodes it as JPEG with the cursor drawn on top, and sends it to the tablet over a WebSocket. The tablet draws it on a canvas and sends touches back, which the server turns into the operating system's mouse events.
 
 The OS-specific parts live in two files. Both are written with `ctypes`, so nothing needs compiling:
 
-- `app/platform_mac.py`: mouse events, display list and main display switching with CoreGraphics
-- `app/platform_win.py`: the same with Win32: `SendInput`, `QueryDisplayConfig`, `ChangeDisplaySettingsEx`
+- `app/platform_mac.py`: mouse and pen events, display list and main display switching with CoreGraphics; the virtual extra display with `CGVirtualDisplay`
+- `app/platform_win.py`: the same with Win32: `SendInput`, `InjectSyntheticPointerInput` (pen), `QueryDisplayConfig`, `ChangeDisplaySettingsEx`; the virtual extra display with usbmmidd
 
 Other files:
 
 - `app/usb_bridge.py`: watches ADB, sets up the tunnel and opens the browser when the tablet is plugged in.
-- `app/pin_auth.py`: PIN, token and lockout.
+- `app/pin_auth.py`: PIN, token, lockout and the settings file.
+- `app/ink_overlay.py`: the draw-on-screen layer. Its window runs in a separate process: `ink_overlay_mac.py` (AppKit) and `ink_overlay_win.py` (tkinter).
 - `app/web/`: the page that opens on the tablet.
 
 ## Status
 
-Tested in daily use on macOS. Windows support is new and has seen little testing on real hardware. If something goes wrong, [open an issue](https://github.com/VolkanCARBUGA/ekran-yansitici/issues/new) with your Windows version, display scaling and the contents of `server.log`.
+Tested in daily use on macOS. Windows support is new and has seen little testing on real hardware; the extra display, pen and draw-on-screen features have not been tried on Windows at all. If something goes wrong, [open an issue](https://github.com/VolkanCARBUGA/ekran-yansitici/issues/new) with your Windows version, display scaling and the contents of `server.log`.
 
 Planned:
 

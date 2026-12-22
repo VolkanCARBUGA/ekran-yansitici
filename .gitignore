@@ -16,3 +16,9 @@ app/platform-tools/
 Thumbs.db
 .vscode/
 .idea/
+
+# Windows sanal ekran sürücüsü (üçüncü taraf yazılım, depoya eklenmez)
+app/usbmmidd/
+
+# graphify bilgi grafiği çıktıları (yerel)
+graphify-out/

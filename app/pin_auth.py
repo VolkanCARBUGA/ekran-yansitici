@@ -33,6 +33,28 @@ def config_path() -> Path:
     return base / "ayarlar.json"
 
 
+def read_settings() -> dict:
+    """Ayar dosyasının tamamını okur (yoksa/bozuksa boş sözlük)."""
+    try:
+        return json.loads(config_path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def write_settings(updates: dict):
+    """Verilen anahtarları ayar dosyasına yazar; diğer ayarlar (PIN vb.) korunur."""
+    path = config_path()
+    cfg = read_settings()
+    cfg.update(updates)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        if sys.platform != "win32":
+            os.chmod(path, 0o600)
+    except Exception as e:
+        print(f"⚠️  Ayar dosyası yazılamadı ({path}): {e}")
+
+
 def is_local_address(ip: Optional[str]) -> bool:
     """USB (adb reverse) ve aynı bilgisayardan gelen bağlantılar yerel sayılır."""
     return ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
@@ -41,7 +63,6 @@ def is_local_address(ip: Optional[str]) -> bool:
 class PinGuard:
     def __init__(self, enabled: bool = True, pin_override: Optional[str] = None, reset: bool = False):
         self.enabled = enabled
-        self._path = config_path()
         cfg = self._load()
         changed = False
 
@@ -61,19 +82,10 @@ class PinGuard:
         self._fails: dict[str, list[float]] = {}
 
     def _load(self) -> dict:
-        try:
-            return json.loads(self._path.read_text(encoding="utf-8"))
-        except Exception:
-            return {}
+        return read_settings()
 
     def _save(self, cfg: dict):
-        try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            self._path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-            if sys.platform != "win32":
-                os.chmod(self._path, 0o600)
-        except Exception as e:
-            print(f"⚠️  PIN ayar dosyası yazılamadı ({self._path}): {e}")
+        write_settings(cfg)
 
     def requires_auth(self, ip: Optional[str]) -> bool:
         return self.enabled and not is_local_address(ip)

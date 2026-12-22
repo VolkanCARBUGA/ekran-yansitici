@@ -114,15 +114,37 @@ class UsbAdbBridge(threading.Thread):
         ], timeout=4.0)
         return code == 0
 
-    def run(self):
-        if not self.adb_bin:
-            return
+    def _ensure_server(self) -> bool:
+        """ADB sunucusunu başlatır. Sunucunun açılışı ~3 sn sürebilir; istemci bu sürede
+        öldürülürse sunucu da "Broken pipe" ile kapanır, bu yüzden süre geniş tutulur."""
+        code, _ = self._run_adb(["start-server"], timeout=20.0)
+        return code == 0
 
-        # ADB sunucusunun ayakta olduğundan emin ol
-        self._run_adb(["start-server"], timeout=5.0)
+    def run(self):
+        # Açılışta ADB henüz kurulu/PATH'te olmayabilir; bulunana kadar bekle
+        while self.running and not self.adb_bin:
+            time.sleep(10)
+            self.adb_bin = find_adb()
+
+        server_ok = self._ensure_server()
+        if not server_ok:
+            print("⚠️  ADB sunucusu başlatılamadı, yeniden denenecek...")
 
         while self.running:
-            code, out = self._run_adb(["devices"], timeout=3.0)
+            if not server_ok:
+                server_ok = self._ensure_server()
+                if not server_ok:
+                    time.sleep(3)
+                    continue
+                print("✅ ADB sunucusu hazır")
+
+            code, out = self._run_adb(["devices"], timeout=10.0)
+            if code != 0:
+                # Sunucu düştü (başka bir adb sürümü kapatmış olabilir); sonraki turda yeniden başlat.
+                # Bu turda cihazları "ayrıldı" sayma, yoksa sayfa gereksiz yere yeniden açılır.
+                server_ok = False
+                time.sleep(1.5)
+                continue
             current_serials: set[str] = set()
 
             if code == 0 and out:
@@ -130,6 +152,10 @@ class UsbAdbBridge(threading.Thread):
                     parts = line.strip().split()
                     if len(parts) >= 2 and parts[1] == "device":
                         serial = parts[0]
+                        # Android Studio emülatörü gerçek bir ekran değildir; tablet sayılırsa
+                        # harici monitör boş yere 2. ekrana düşer
+                        if serial.startswith("emulator-"):
+                            continue
                         current_serials.add(serial)
 
                         with self._lock:
